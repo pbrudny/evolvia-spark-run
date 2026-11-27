@@ -2,11 +2,11 @@
   {
     "id": "level3",
     "name": "Reach level 3",
-    "minSeconds": 6
+    "minSeconds": 5
   },
   {
     "id": "level5",
     "name": "Reach level 5",
-    "minSeconds": 18
+    "minSeconds": 15
   }
 ]

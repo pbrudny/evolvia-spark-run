@@ -1,6 +1,7 @@
 // Rule tests for the sample game. Plain node script: prints PASS/FAIL per check, exits 1 on any failure.
 // When an AI change adds or changes a rule, it adds a check here.
-import { create, step, hash, reachedMilestones, next, W, H, PLAYER_R, PLAYER_SPEED, START_LIVES, INVULNERABLE_TICKS } from "../game/sim.js";
+import { create, step, hash, reachedMilestones, next, W, H, PLAYER_R, PLAYER_SPEED, START_LIVES, INVULNERABLE_TICKS,
+  COMBO_WINDOW_TICKS, BOOST_TICKS, BOOST_SPEED } from "../game/sim.js";
 
 let ok = true;
 const check = (name, cond) => { console.log((cond ? "PASS " : "FAIL ") + name); ok &&= !!cond; };
@@ -55,5 +56,36 @@ const clone = (s) => JSON.parse(JSON.stringify(s));
   const s = create(9), copy = clone(s);
   const a = [next(s), next(s)], b = [next(copy), next(copy)];
   check("the random generator lives in the state (a copy continues identically)", a.join() === b.join());
+}
+// Spark combo
+{
+  // drop a spark right under the player and step once so it is collected
+  const pick = (s) => { s.sparks.push({ x: s.player.x, y: s.player.y }); step(s); };
+  const wait = (s, n) => { for (let i = 0; i < n; i++) step(s); };
+  const fresh = (seed = 1) => { const s = create(seed); s.enemies = []; s.sparks = [{ x: 2000, y: 2000 }]; return s; };
+  const moveRight = (s) => { const x = s.player.x; step(s, { dx: 1, dy: 0 }); return s.player.x - x; };
+  const combo = (s) => { pick(s); wait(s, 10); pick(s); wait(s, 10); pick(s); };
+
+  const s = fresh();
+  combo(s);
+  check("three quick sparks trigger the boost and reset the combo", s.player.boost === BOOST_TICKS && s.player.combo === 0);
+  let boosted = 0;
+  for (let i = 0; i < BOOST_TICKS; i++) if (moveRight(s) === PLAYER_SPEED + BOOST_SPEED) boosted++;
+  check("boost raises speed by BOOST_SPEED for exactly BOOST_TICKS", boosted === BOOST_TICKS);
+  check("speed returns to normal after the boost", moveRight(s) === PLAYER_SPEED && s.player.boost === 0);
+
+  const slow = fresh();
+  pick(slow); wait(slow, COMBO_WINDOW_TICKS + 5); pick(slow); wait(slow, 5); pick(slow);
+  check("a gap longer than the window does not trigger the boost", slow.player.boost === 0 && slow.player.combo === 2);
+
+  const twice = fresh();
+  combo(twice); wait(twice, 5); combo(twice);
+  check("a combo during a boost refreshes it", twice.player.boost === BOOST_TICKS);
+  check("a combo during a boost does not stack the speed", moveRight(twice) === PLAYER_SPEED + BOOST_SPEED);
+
+  const a = fresh(7), b = fresh(7);
+  combo(a); combo(b);
+  for (let i = 0; i < 200; i++) { const inp = { dx: (i % 3) - 1, dy: ((i >> 2) % 3) - 1 }; step(a, inp); step(b, inp); }
+  check("same seed and inputs give the same game with the boost in play", hash(a) === hash(b));
 }
 process.exit(ok ? 0 : 1);

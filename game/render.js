@@ -22,6 +22,17 @@ export function draw(ctx, s) {
     ctx.beginPath(); ctx.arc(e.x / K, e.y / K, ENEMY_R / K, 0, Math.PI * 2); ctx.fill();
   }
   const p = s.player;
+  if (p.boost > 0) {
+    // spark combo: a golden glow and a short "COMBO!" pop above the player
+    ctx.fillStyle = "rgba(255,209,102,0.35)";
+    ctx.beginPath(); ctx.arc(p.x / K, p.y / K, (PLAYER_R / K) * 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffd166";
+    ctx.font = "bold 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillText("COMBO!", p.x / K, p.y / K - PLAYER_R / K - 6);
+    ctx.textAlign = "left";
+  }
   const blink = p.inv > 0 && Math.floor(p.inv / 5) % 2 === 0;
   ctx.fillStyle = blink ? "rgba(6,214,160,0.35)" : "#06d6a0";
   ctx.beginPath(); ctx.arc(p.x / K, p.y / K, PLAYER_R / K, 0, Math.PI * 2); ctx.fill();

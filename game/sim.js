@@ -15,13 +15,18 @@ export const SPARK_R = 700;
 export const ENEMY_R = 1400;
 export const START_LIVES = 3;
 export const INVULNERABLE_TICKS = 60;
+// Spark combo: three pickups, each within COMBO_WINDOW_TICKS of the one before, give a short speed boost.
+export const COMBO_SIZE = 3;
+export const COMBO_WINDOW_TICKS = 45; // 1.5 seconds
+export const BOOST_TICKS = 60;        // 2 seconds
+export const BOOST_SPEED = 160;       // extra speed per tick while boosted (+50%)
 
 // Goals the platform knows about. Reaching one unlocks "What if…?" suggestions for this version.
 // minSeconds: the platform rejects a milestone reached faster than this after the session starts.
 // Keep it at about half of the bot's fastest time (the gates check this), so a fast human is never rejected.
 export const milestones = [
-  { id: "level3", name: "Reach level 3", minSeconds: 6 },
-  { id: "level5", name: "Reach level 5", minSeconds: 18 },
+  { id: "level3", name: "Reach level 3", minSeconds: 5 },
+  { id: "level5", name: "Reach level 5", minSeconds: 15 },
 ];
 
 export function reachedMilestones(s) {
@@ -44,7 +49,7 @@ const randInt = (s, lo, hi) => lo + Math.floor(next(s) * (hi - lo + 1));
 export function create(seed = 1) {
   const s = {
     tick: 0, rand: seed >>> 0, level: 0, score: 0, lives: START_LIVES, over: false,
-    player: { x: W / 2, y: H / 2, inv: INVULNERABLE_TICKS },
+    player: { x: W / 2, y: H / 2, inv: INVULNERABLE_TICKS, combo: 0, lastPick: 0, boost: 0 },
     sparks: [], enemies: [],
   };
   startLevel(s, 1);
@@ -79,10 +84,12 @@ export function step(s, input = { dx: 0, dy: 0 }) {
   const p = s.player;
   const dx = clamp(input.dx | 0, -1, 1), dy = clamp(input.dy | 0, -1, 1);
   const diag = dx !== 0 && dy !== 0;
-  const sp = diag ? Math.round(PLAYER_SPEED * 0.7071) : PLAYER_SPEED;
+  const base = p.boost > 0 ? PLAYER_SPEED + BOOST_SPEED : PLAYER_SPEED;
+  const sp = diag ? Math.round(base * 0.7071) : base;
   p.x = clamp(p.x + dx * sp, PLAYER_R, W - PLAYER_R);
   p.y = clamp(p.y + dy * sp, PLAYER_R, H - PLAYER_R);
   if (p.inv > 0) p.inv--;
+  if (p.boost > 0) p.boost--;
 
   for (const e of s.enemies) {
     e.x += e.vx; e.y += e.vy;
@@ -97,7 +104,16 @@ export function step(s, input = { dx: 0, dy: 0 }) {
 
   const before = s.sparks.length;
   s.sparks = s.sparks.filter((k) => !touching(p, PLAYER_R, k, SPARK_R));
-  s.score += (before - s.sparks.length) * 10 * s.level;
+  const picked = before - s.sparks.length;
+  s.score += picked * 10 * s.level;
+
+  // spark combo: the chain breaks if the window passes without a pickup
+  if (p.combo > 0 && s.tick - p.lastPick > COMBO_WINDOW_TICKS) p.combo = 0;
+  for (let i = 0; i < picked; i++) {
+    p.combo++;
+    p.lastPick = s.tick;
+    if (p.combo >= COMBO_SIZE) { p.boost = BOOST_TICKS; p.combo = 0; } // refreshes, never stacks
+  }
   if (!s.over && s.sparks.length === 0) startLevel(s, s.level + 1);
 
   s.tick++;
