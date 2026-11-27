@@ -31,7 +31,7 @@ export function draw(ctx, s) {
   ctx.fillStyle = "#e6edf3";
   ctx.font = "14px system-ui, sans-serif";
   ctx.textBaseline = "top";
-  ctx.fillText(`Level ${s.level}   Score ${s.score}   Lives ${"♥".repeat(Math.max(0, s.lives))}`, 10, 8);
+  ctx.fillText(`Level ${s.level}   Score ${s.score}   Lives ${"♥".repeat(Math.max(0, s.lives))}   Bombs ${s.bombs}`, 10, 8);
 
   if (s.over) {
     ctx.fillStyle = "rgba(0,0,0,0.6)";

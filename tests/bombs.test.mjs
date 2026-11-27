@@ -69,6 +69,7 @@ function quiet(seed = 1) {
 }
 {
   const s = quiet();
+  s.bombs = 2; // enough for two drops
   step(s, BOMB);
   const first = { ...s.bomb };
   step(s, { dx: 1, dy: 0, bomb: true });

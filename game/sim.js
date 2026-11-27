@@ -50,7 +50,7 @@ export function create(seed = 1) {
     tick: 0, rand: seed >>> 0, level: 0, score: 0, lives: START_LIVES, over: false,
     player: { x: W / 2, y: H / 2, inv: INVULNERABLE_TICKS },
     sparks: [], enemies: [],
-    bomb: null, bombCooldown: 0, blast: null,
+    bomb: null, bombCooldown: 0, blast: null, bombs: 0,
   };
   startLevel(s, 1);
   return s;
@@ -69,6 +69,7 @@ function startLevel(s, level) {
     const y = onSide ? randInt(s, 2000, H - 2000) : (next(s) < 0.5 ? 2000 : H - 2000);
     s.enemies.push({ x, y, vx: next(s) < 0.5 ? speed : -speed, vy: next(s) < 0.5 ? speed : -speed });
   }
+  s.bombs = level; // bomb supply: as many bombs as the level number, refilled only here
   s.player.inv = INVULNERABLE_TICKS;
 }
 
@@ -102,7 +103,10 @@ function updateBomb(s, wantsBomb) {
       s.bombCooldown = BOMB_COOLDOWN;
     }
   }
-  if (wantsBomb && !s.bomb && s.bombCooldown === 0) s.bomb = { x: s.player.x, y: s.player.y, t: BOMB_TICKS };
+  if (wantsBomb && !s.bomb && s.bombCooldown === 0 && s.bombs > 0) {
+    s.bomb = { x: s.player.x, y: s.player.y, t: BOMB_TICKS };
+    s.bombs--;
+  }
 }
 
 // input: { dx: -1|0|1, dy: -1|0|1, bomb: true|false }
