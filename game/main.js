@@ -1,6 +1,7 @@
 // Wires the rules, the drawing, the keyboard and the platform together. Fixed time step: TICK_RATE steps per second.
 import { create, step, reachedMilestones, TICK_RATE } from "./sim.js";
 import { draw } from "./render.js";
+import { readInput, pressPad, releasePad } from "./input.js";
 import { sessionStarted, milestoneReached, sessionEnded } from "./platform.js";
 
 const canvas = document.getElementById("game");
@@ -12,12 +13,25 @@ addEventListener("keydown", (e) => {
   if (e.key === "Enter" && state.over) start();
 });
 addEventListener("keyup", (e) => keys.delete(e.key));
-addEventListener("blur", () => keys.clear());
+addEventListener("blur", () => { keys.clear(); pad.clear(); for (const b of padButtons) b.classList.remove("on"); });
 
-const input = () => ({
-  dx: (keys.has("ArrowRight") || keys.has("d") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("a") ? 1 : 0),
-  dy: (keys.has("ArrowDown") || keys.has("s") ? 1 : 0) - (keys.has("ArrowUp") || keys.has("w") ? 1 : 0),
-});
+// On-screen D-pad: holding a button works like holding its arrow key.
+const pad = new Set();
+const padButtons = document.querySelectorAll("#dpad button");
+for (const b of padButtons) {
+  const dir = b.dataset.dir;
+  const down = (e) => {
+    e.preventDefault();
+    b.releasePointerCapture?.(e.pointerId); // so sliding off the button counts as letting go
+    pressPad(pad, dir); b.classList.add("on");
+  };
+  const up = () => { releasePad(pad, dir); b.classList.remove("on"); };
+  b.addEventListener("pointerdown", down);
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, up);
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+
+const input = () => readInput(keys, pad);
 
 let state, reported, ended, last, acc;
 function start() {

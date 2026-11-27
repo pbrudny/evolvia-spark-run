@@ -2,6 +2,7 @@
 // When an AI change adds or changes a rule, it adds a check here.
 import { create, step, hash, reachedMilestones, next, W, H, PLAYER_R, PLAYER_SPEED, START_LIVES, INVULNERABLE_TICKS,
   COMBO_WINDOW_TICKS, BOOST_TICKS, BOOST_SPEED } from "../game/sim.js";
+import { readInput, pressPad, releasePad, DPAD_KEYS } from "../game/input.js";
 
 let ok = true;
 const check = (name, cond) => { console.log((cond ? "PASS " : "FAIL ") + name); ok &&= !!cond; };
@@ -87,5 +88,28 @@ const clone = (s) => JSON.parse(JSON.stringify(s));
   combo(a); combo(b);
   for (let i = 0; i < 200; i++) { const inp = { dx: (i % 3) - 1, dy: ((i >> 2) % 3) - 1 }; step(a, inp); step(b, inp); }
   check("same seed and inputs give the same game with the boost in play", hash(a) === hash(b));
+}
+// On-screen D-pad
+{
+  const same = (a, b) => a.dx === b.dx && a.dy === b.dy;
+  let allMatch = true;
+  for (const [dir, key] of Object.entries(DPAD_KEYS)) {
+    if (!same(readInput(new Set(), new Set([dir])), readInput(new Set([key]), new Set()))) allMatch = false;
+  }
+  check("each D-pad button gives the same input as its arrow key", allMatch && Object.keys(DPAD_KEYS).length === 4);
+
+  const pad = new Set(), none = new Set();
+  pressPad(pad, "left");
+  check("pressing a D-pad button sets that direction", same(readInput(none, pad), { dx: -1, dy: 0 }));
+  pressPad(pad, "up");
+  check("holding two D-pad buttons moves diagonally", same(readInput(none, pad), { dx: -1, dy: -1 }));
+  releasePad(pad, "left"); releasePad(pad, "up");
+  check("releasing D-pad buttons clears the direction", same(readInput(none, pad), { dx: 0, dy: 0 }));
+
+  const keys = new Set(["ArrowRight"]);
+  pressPad(pad, "right"); releasePad(pad, "right");
+  check("releasing a D-pad button does not cancel a held arrow key", same(readInput(keys, pad), { dx: 1, dy: 0 }));
+  pressPad(pad, "jump");
+  check("unknown D-pad directions are ignored", pad.size === 0);
 }
 process.exit(ok ? 0 : 1);
