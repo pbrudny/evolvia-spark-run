@@ -3,6 +3,36 @@ import { W, H, PLAYER_R, SPARK_R, ENEMY_R } from "./sim.js";
 
 const K = 100; // milli-pixels per pixel
 
+// A friendly cartoon spider that fits inside a circle of radius r around (x, y).
+// tick only makes the legs wiggle a little; it never changes the game.
+export function drawSpider(ctx, x, y, r, tick = 0) {
+  // eight legs: four per side, bent at the knee
+  ctx.strokeStyle = "#ef476f";
+  ctx.lineWidth = Math.max(1, r * 0.12);
+  for (let i = 0; i < 4; i++) {
+    const sy = y + (-0.25 + 0.2 * i) * r;
+    const wiggle = Math.sin(tick * 0.3 + i * 1.5) * 0.05 * r;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(x + side * 0.3 * r, sy);
+      ctx.lineTo(x + side * 0.65 * r, sy - 0.2 * r);
+      ctx.lineTo(x + side * 0.75 * r, sy + 0.25 * r + wiggle * side);
+      ctx.stroke();
+    }
+  }
+  // round dark body and a smaller head
+  ctx.fillStyle = "#3b2350";
+  ctx.beginPath(); ctx.arc(x, y + 0.15 * r, 0.45 * r, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y - 0.4 * r, 0.3 * r, 0, Math.PI * 2); ctx.fill();
+  // two small white eyes with dark pupils
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(x + side * 0.12 * r, y - 0.45 * r, 0.11 * r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#101826";
+    ctx.beginPath(); ctx.arc(x + side * 0.12 * r, y - 0.43 * r, 0.05 * r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
 export function draw(ctx, s) {
   ctx.fillStyle = "#101826";
   ctx.fillRect(0, 0, W / K, H / K);
@@ -17,10 +47,7 @@ export function draw(ctx, s) {
     ctx.fillStyle = "#ffd166";
     ctx.beginPath(); ctx.arc(k.x / K, k.y / K, SPARK_R / K, 0, Math.PI * 2); ctx.fill();
   }
-  for (const e of s.enemies) {
-    ctx.fillStyle = "#ef476f";
-    ctx.beginPath(); ctx.arc(e.x / K, e.y / K, ENEMY_R / K, 0, Math.PI * 2); ctx.fill();
-  }
+  for (const e of s.enemies) drawSpider(ctx, e.x / K, e.y / K, ENEMY_R / K, s.tick);
   const p = s.player;
   const blink = p.inv > 0 && Math.floor(p.inv / 5) % 2 === 0;
   ctx.fillStyle = blink ? "rgba(6,214,160,0.35)" : "#06d6a0";
