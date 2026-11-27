@@ -1,0 +1,12 @@
+[
+  {
+    "id": "level3",
+    "name": "Reach level 3",
+    "minSeconds": 6
+  },
+  {
+    "id": "level5",
+    "name": "Reach level 5",
+    "minSeconds": 18
+  }
+]

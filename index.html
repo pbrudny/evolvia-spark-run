@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'none'">
+  <title>Evolvia game</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b111c; color: #e6edf3; font: 14px system-ui, sans-serif; }
+    body { display: grid; place-items: center; }
+    canvas { width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; image-rendering: pixelated; outline: none; }
+    p { margin: 8px; opacity: 0.7; text-align: center; }
+  </style>
+</head>
+<body>
+  <div>
+    <canvas id="game" width="640" height="360" tabindex="0"></canvas>
+    <p>Arrow keys or WASD to move. Collect every spark, avoid the red drifters.</p>
+  </div>
+  <script type="module" src="game/main.js"></script>
+</body>
+</html>
