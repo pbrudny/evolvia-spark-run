@@ -1,5 +1,5 @@
 // Rule tests for bombs. Plain node script: prints PASS/FAIL per check, exits 1 on any failure.
-import { create, step, hash, START_LIVES, BOMB_TICKS, BOMB_RADIUS, BOMB_COOLDOWN } from "../game/sim.js";
+import { create, step, hash, START_LIVES, BOMB_TICKS, BOMB_RADIUS, BOMB_COOLDOWN, PLAYER_R } from "../game/sim.js";
 
 let ok = true;
 const check = (name, cond) => { console.log((cond ? "PASS " : "FAIL ") + name); ok &&= !!cond; };
@@ -40,8 +40,32 @@ function quiet(seed = 1) {
   const s = quiet();
   s.player.inv = 0;
   step(s, BOMB);
-  for (let i = 0; i < BOMB_TICKS; i++) step(s, WAIT);
-  check("the blast does not hurt the player standing on it", s.lives === START_LIVES && !s.over && s.bomb === null);
+  for (let i = 0; i < BOMB_TICKS - 1; i++) step(s, WAIT);
+  check("the fuse gives time: no hit before the bomb explodes", s.lives === START_LIVES && s.bomb !== null);
+  step(s, WAIT);
+  check("the blast hits a player standing on the bomb", s.lives === START_LIVES - 1 && s.bomb === null && s.player.inv > 0);
+}
+{
+  const s = quiet();
+  s.player.inv = 0;
+  s.bomb = { x: s.player.x + BOMB_RADIUS + PLAYER_R + 5000, y: s.player.y, t: 1 };
+  step(s, WAIT);
+  check("a bomb exploding far away does not hit the player", s.lives === START_LIVES && s.bomb === null && s.blast !== null);
+}
+{
+  const s = quiet();
+  s.player.inv = 0;
+  step(s, BOMB);
+  for (let i = 0; i < BOMB_TICKS; i++) step(s, { dx: 1, dy: 0 });
+  check("running away from the bomb before it explodes keeps the player safe", s.lives === START_LIVES && s.bomb === null);
+}
+{
+  const s = quiet();
+  s.player.inv = 0;
+  s.lives = 1;
+  s.bomb = { x: s.player.x, y: s.player.y, t: 1 };
+  step(s, WAIT);
+  check("a blast on the last life ends the game", s.over);
 }
 {
   const s = quiet();

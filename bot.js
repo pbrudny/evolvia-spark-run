@@ -18,6 +18,11 @@ export function botInput(s) {
     const ex = p.x - e.x, ey = p.y - e.y, d = Math.hypot(ex, ey);
     if (d < 9000) { const w = (9000 - d) / 9000 * 2.5; vx += (ex / (d || 1)) * w; vy += (ey / (d || 1)) * w; }
   }
+  // run out of a ticking bomb's blast zone
+  if (s.bomb) {
+    const bx = p.x - s.bomb.x, by = p.y - s.bomb.y, d = Math.hypot(bx, by);
+    if (d < 9000) { vx = bx / (d || 1) * 3 + vx * 0.2; vy = by / (d || 1) * 3 + vy * 0.2; if (d === 0) vx = 1; }
+  }
   const dir = (v) => (v > 0.3 ? 1 : v < -0.3 ? -1 : 0);
   return { dx: dir(vx), dy: dir(vy) };
 }

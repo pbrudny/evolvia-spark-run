@@ -78,7 +78,16 @@ const touching = (a, ar, b, br) => {
 };
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
-// Bombs: one at a time. The fuse counts down; at zero it clears nearby drifters (never the player).
+// The player loses a life and goes back to the centre, briefly safe.
+function hitPlayer(s) {
+  const p = s.player;
+  s.lives--;
+  p.x = W / 2; p.y = H / 2; p.inv = INVULNERABLE_TICKS;
+  if (s.lives <= 0) s.over = true;
+}
+
+// Bombs: one at a time. The fuse counts down; at zero it clears nearby drifters
+// and hits the player too if they are still inside the blast.
 function updateBomb(s, wantsBomb) {
   if (s.bombCooldown > 0) s.bombCooldown--;
   if (s.blast) { s.blast.t--; if (s.blast.t <= 0) s.blast = null; }
@@ -87,6 +96,7 @@ function updateBomb(s, wantsBomb) {
     b.t--;
     if (b.t <= 0) {
       s.enemies = s.enemies.filter((e) => !touching(b, BOMB_RADIUS, e, 0));
+      if (s.player.inv === 0 && touching(b, BOMB_RADIUS, s.player, PLAYER_R)) hitPlayer(s);
       s.blast = { x: b.x, y: b.y, t: BLAST_TICKS };
       s.bomb = null;
       s.bombCooldown = BOMB_COOLDOWN;
@@ -112,9 +122,8 @@ export function step(s, input = { dx: 0, dy: 0 }) {
     if (e.x < ENEMY_R || e.x > W - ENEMY_R) { e.vx = -e.vx; e.x = clamp(e.x, ENEMY_R, W - ENEMY_R); }
     if (e.y < ENEMY_R || e.y > H - ENEMY_R) { e.vy = -e.vy; e.y = clamp(e.y, ENEMY_R, H - ENEMY_R); }
     if (p.inv === 0 && touching(p, PLAYER_R, e, ENEMY_R)) {
-      s.lives--;
-      p.x = W / 2; p.y = H / 2; p.inv = INVULNERABLE_TICKS;
-      if (s.lives <= 0) { s.over = true; break; }
+      hitPlayer(s);
+      if (s.over) break;
     }
   }
 

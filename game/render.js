@@ -51,6 +51,9 @@ function drawBomb(ctx, b) {
   const x = b.x / K, y = b.y / K;
   const period = b.t > 30 ? 8 : b.t > 15 ? 4 : 2;
   const lit = Math.floor(b.t / period) % 2 === 0;
+  // danger zone: step outside this ring before the fuse runs out
+  ctx.strokeStyle = lit ? "rgba(255,140,60,0.6)" : "rgba(255,140,60,0.25)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, BOMB_RADIUS / K, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = lit ? "#5a5a6e" : "#2b2b36";
   ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "rgba(255,255,255,0.5)";
