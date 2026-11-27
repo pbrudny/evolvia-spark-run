@@ -15,6 +15,10 @@ export const SPARK_R = 700;
 export const ENEMY_R = 1400;
 export const START_LIVES = 3;
 export const INVULNERABLE_TICKS = 60;
+export const BOMB_TICKS = 45;     // fuse: 1.5 seconds
+export const BOMB_RADIUS = 6000;  // drifters whose centre is this close are cleared
+export const BOMB_COOLDOWN = 30;  // ticks after a blast before the next bomb
+export const BLAST_TICKS = 10;    // how long the explosion flash is shown
 
 // Goals the platform knows about. Reaching one unlocks "What if…?" suggestions for this version.
 // minSeconds: the platform rejects a milestone reached faster than this after the session starts.
@@ -46,6 +50,7 @@ export function create(seed = 1) {
     tick: 0, rand: seed >>> 0, level: 0, score: 0, lives: START_LIVES, over: false,
     player: { x: W / 2, y: H / 2, inv: INVULNERABLE_TICKS },
     sparks: [], enemies: [],
+    bomb: null, bombCooldown: 0, blast: null,
   };
   startLevel(s, 1);
   return s;
@@ -73,7 +78,24 @@ const touching = (a, ar, b, br) => {
 };
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
-// input: { dx: -1|0|1, dy: -1|0|1 }
+// Bombs: one at a time. The fuse counts down; at zero it clears nearby drifters (never the player).
+function updateBomb(s, wantsBomb) {
+  if (s.bombCooldown > 0) s.bombCooldown--;
+  if (s.blast) { s.blast.t--; if (s.blast.t <= 0) s.blast = null; }
+  const b = s.bomb;
+  if (b) {
+    b.t--;
+    if (b.t <= 0) {
+      s.enemies = s.enemies.filter((e) => !touching(b, BOMB_RADIUS, e, 0));
+      s.blast = { x: b.x, y: b.y, t: BLAST_TICKS };
+      s.bomb = null;
+      s.bombCooldown = BOMB_COOLDOWN;
+    }
+  }
+  if (wantsBomb && !s.bomb && s.bombCooldown === 0) s.bomb = { x: s.player.x, y: s.player.y, t: BOMB_TICKS };
+}
+
+// input: { dx: -1|0|1, dy: -1|0|1, bomb: true|false }
 export function step(s, input = { dx: 0, dy: 0 }) {
   if (s.over) return s;
   const p = s.player;
@@ -83,6 +105,7 @@ export function step(s, input = { dx: 0, dy: 0 }) {
   p.x = clamp(p.x + dx * sp, PLAYER_R, W - PLAYER_R);
   p.y = clamp(p.y + dy * sp, PLAYER_R, H - PLAYER_R);
   if (p.inv > 0) p.inv--;
+  updateBomb(s, !!input.bomb);
 
   for (const e of s.enemies) {
     e.x += e.vx; e.y += e.vy;

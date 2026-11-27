@@ -1,5 +1,5 @@
 // Draws the state on a canvas. Reads the state, never changes it.
-import { W, H, PLAYER_R, SPARK_R, ENEMY_R } from "./sim.js";
+import { W, H, PLAYER_R, SPARK_R, ENEMY_R, BOMB_RADIUS, BLAST_TICKS } from "./sim.js";
 
 const K = 100; // milli-pixels per pixel
 
@@ -21,6 +21,8 @@ export function draw(ctx, s) {
     ctx.fillStyle = "#ef476f";
     ctx.beginPath(); ctx.arc(e.x / K, e.y / K, ENEMY_R / K, 0, Math.PI * 2); ctx.fill();
   }
+  if (s.bomb) drawBomb(ctx, s.bomb);
+  if (s.blast) drawBlast(ctx, s.blast);
   const p = s.player;
   const blink = p.inv > 0 && Math.floor(p.inv / 5) % 2 === 0;
   ctx.fillStyle = blink ? "rgba(6,214,160,0.35)" : "#06d6a0";
@@ -42,4 +44,30 @@ export function draw(ctx, s) {
     ctx.fillText(`Level ${s.level} · Score ${s.score} · press Enter to play again`, W / K / 2, H / K / 2 + 14);
     ctx.textAlign = "left";
   }
+}
+
+// A round cartoon bomb with a fuse; the fuse spark blinks faster as the countdown runs out.
+function drawBomb(ctx, b) {
+  const x = b.x / K, y = b.y / K;
+  const period = b.t > 30 ? 8 : b.t > 15 ? 4 : 2;
+  const lit = Math.floor(b.t / period) % 2 === 0;
+  ctx.fillStyle = lit ? "#5a5a6e" : "#2b2b36";
+  ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.5)";
+  ctx.beginPath(); ctx.arc(x - 2.5, y - 2.5, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#c9a26b"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x + 4, y - 5); ctx.quadraticCurveTo(x + 8, y - 11, x + 11, y - 9); ctx.stroke();
+  if (lit) {
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath(); ctx.arc(x + 11, y - 9, 3, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// A quick cartoon flash: a bright disc that fades and a ring that grows to the blast radius.
+function drawBlast(ctx, b) {
+  const x = b.x / K, y = b.y / K, f = b.t / BLAST_TICKS, r = BOMB_RADIUS / K;
+  ctx.fillStyle = `rgba(255,209,102,${0.5 * f})`;
+  ctx.beginPath(); ctx.arc(x, y, r * (1 - 0.5 * f), 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = `rgba(255,140,60,${f})`; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, r * (1.1 - 0.6 * f), 0, Math.PI * 2); ctx.stroke();
 }
