@@ -1,5 +1,5 @@
 // Draws the state on a canvas. Reads the state, never changes it.
-import { W, H, PLAYER_R, SPARK_R, ENEMY_R, BOMB_RADIUS, BLAST_TICKS } from "./sim.js";
+import { W, H, PLAYER_R, SPARK_R, ENEMY_R, BOMB_RADIUS, BLAST_TICKS, maxBombs } from "./sim.js";
 
 const K = 100; // milli-pixels per pixel
 
@@ -48,8 +48,8 @@ export function draw(ctx, s) {
     ctx.beginPath(); ctx.arc(k.x / K, k.y / K, SPARK_R / K, 0, Math.PI * 2); ctx.fill();
   }
   for (const e of s.enemies) drawSpider(ctx, e.x / K, e.y / K, ENEMY_R / K, s.tick);
-  if (s.bomb) drawBomb(ctx, s.bomb);
-  if (s.blast) drawBlast(ctx, s.blast);
+  for (const b of s.bombs) drawBomb(ctx, b);
+  for (const b of s.blasts) drawBlast(ctx, b);
   const p = s.player;
   if (p.boost > 0) {
     // spark combo: a golden glow and a short "COMBO!" pop above the player
@@ -69,7 +69,7 @@ export function draw(ctx, s) {
   ctx.fillStyle = "#e6edf3";
   ctx.font = "14px system-ui, sans-serif";
   ctx.textBaseline = "top";
-  ctx.fillText(`Level ${s.level}   Score ${s.score}   Lives ${"♥".repeat(Math.max(0, s.lives))}   Bombs ${s.bombs}`, 10, 8);
+  ctx.fillText(`Level ${s.level}   Score ${s.score}   Lives ${"♥".repeat(Math.max(0, s.lives))}   Bombs ${s.bombs.length}/${maxBombs(s)}`, 10, 8);
 
   if (s.over) {
     ctx.fillStyle = "rgba(0,0,0,0.6)";

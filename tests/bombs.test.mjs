@@ -17,10 +17,11 @@ function quiet(seed = 1) {
   const s = quiet();
   const { x, y } = s.player;
   step(s, BOMB);
-  check("pressing bomb drops a bomb where the player stands", s.bomb && s.bomb.x === x && s.bomb.y === y && s.bomb.t === BOMB_TICKS);
-  check("bomb has integer position and countdown", Number.isInteger(s.bomb.x) && Number.isInteger(s.bomb.y) && Number.isInteger(s.bomb.t));
+  const b = s.bombs[0];
+  check("pressing bomb drops a bomb where the player stands", s.bombs.length === 1 && b.x === x && b.y === y && b.t === BOMB_TICKS);
+  check("bomb has integer position and countdown", Number.isInteger(b.x) && Number.isInteger(b.y) && Number.isInteger(b.t));
   step(s, WAIT);
-  check("the countdown goes down by one each tick", s.bomb.t === BOMB_TICKS - 1);
+  check("the countdown goes down by one each tick", s.bombs[0].t === BOMB_TICKS - 1);
 }
 {
   const s = quiet();
@@ -31,9 +32,9 @@ function quiet(seed = 1) {
   ];
   step(s, BOMB);
   for (let i = 0; i < BOMB_TICKS - 1; i++) step(s, WAIT);
-  check("the bomb has not gone off before the countdown ends", s.bomb && s.bomb.t === 1 && s.enemies.length === 2);
+  check("the bomb has not gone off before the countdown ends", s.bombs.length === 1 && s.bombs[0].t === 1 && s.enemies.length === 2);
   step(s, WAIT);
-  check("the bomb explodes when the countdown reaches zero and disappears", s.bomb === null && s.blast !== null);
+  check("the bomb explodes when the countdown reaches zero and disappears", s.bombs.length === 0 && s.blasts.length === 1);
   check("the blast clears drifters inside its radius but not outside", s.enemies.length === 1 && s.enemies[0].y === y + BOMB_RADIUS + 1000);
 }
 {
@@ -41,45 +42,44 @@ function quiet(seed = 1) {
   s.player.inv = 0;
   step(s, BOMB);
   for (let i = 0; i < BOMB_TICKS - 1; i++) step(s, WAIT);
-  check("the fuse gives time: no hit before the bomb explodes", s.lives === START_LIVES && s.bomb !== null);
+  check("the fuse gives time: no hit before the bomb explodes", s.lives === START_LIVES && s.bombs.length === 1);
   step(s, WAIT);
-  check("the blast hits a player standing on the bomb", s.lives === START_LIVES - 1 && s.bomb === null && s.player.inv > 0);
+  check("the blast hits a player standing on the bomb", s.lives === START_LIVES - 1 && s.bombs.length === 0 && s.player.inv > 0);
 }
 {
   const s = quiet();
   s.player.inv = 0;
-  s.bomb = { x: s.player.x + BOMB_RADIUS + PLAYER_R + 5000, y: s.player.y, t: 1 };
+  s.bombs = [{ x: s.player.x + BOMB_RADIUS + PLAYER_R + 5000, y: s.player.y, t: 1 }];
   step(s, WAIT);
-  check("a bomb exploding far away does not hit the player", s.lives === START_LIVES && s.bomb === null && s.blast !== null);
+  check("a bomb exploding far away does not hit the player", s.lives === START_LIVES && s.bombs.length === 0 && s.blasts.length === 1);
 }
 {
   const s = quiet();
   s.player.inv = 0;
   step(s, BOMB);
   for (let i = 0; i < BOMB_TICKS; i++) step(s, { dx: 1, dy: 0 });
-  check("running away from the bomb before it explodes keeps the player safe", s.lives === START_LIVES && s.bomb === null);
+  check("running away from the bomb before it explodes keeps the player safe", s.lives === START_LIVES && s.bombs.length === 0);
 }
 {
   const s = quiet();
   s.player.inv = 0;
   s.lives = 1;
-  s.bomb = { x: s.player.x, y: s.player.y, t: 1 };
+  s.bombs = [{ x: s.player.x, y: s.player.y, t: 1 }];
   step(s, WAIT);
   check("a blast on the last life ends the game", s.over);
 }
 {
-  const s = quiet();
-  s.bombs = 2; // enough for two drops
+  const s = quiet(); // level 1: one bomb at a time
   step(s, BOMB);
-  const first = { ...s.bomb };
+  const first = { ...s.bombs[0] };
   step(s, { dx: 1, dy: 0, bomb: true });
-  check("only one bomb can be active at a time", s.bomb.x === first.x && s.bomb.t === BOMB_TICKS - 1);
+  check("on level 1 only one bomb can be active at a time", s.bombs.length === 1 && s.bombs[0].x === first.x && s.bombs[0].t === BOMB_TICKS - 1);
   for (let i = 0; i < BOMB_TICKS - 1; i++) step(s, WAIT);
-  check("the bomb has exploded and the cooldown has started", s.bomb === null && s.bombCooldown === BOMB_COOLDOWN);
+  check("the bomb has exploded and the cooldown has started", s.bombs.length === 0 && s.bombCooldown === BOMB_COOLDOWN);
   for (let i = 0; i < BOMB_COOLDOWN - 1; i++) step(s, BOMB);
-  check("pressing bomb during the cooldown does nothing", s.bomb === null);
+  check("pressing bomb during the cooldown does nothing", s.bombs.length === 0);
   step(s, BOMB);
-  check("after the cooldown a new bomb can be dropped", s.bomb !== null && s.bomb.t === BOMB_TICKS);
+  check("after the cooldown a new bomb can be dropped", s.bombs.length === 1 && s.bombs[0].t === BOMB_TICKS);
 }
 {
   const play = () => {

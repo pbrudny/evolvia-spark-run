@@ -55,7 +55,7 @@ export function create(seed = 1) {
     tick: 0, rand: seed >>> 0, level: 0, score: 0, lives: START_LIVES, over: false,
     player: { x: W / 2, y: H / 2, inv: INVULNERABLE_TICKS, combo: 0, lastPick: 0, boost: 0 },
     sparks: [], enemies: [],
-    bomb: null, bombCooldown: 0, blast: null, bombs: 0,
+    bombs: [], bombCooldown: 0, blasts: [],
   };
   startLevel(s, 1);
   return s;
@@ -74,7 +74,6 @@ function startLevel(s, level) {
     const y = onSide ? randInt(s, 2000, H - 2000) : (next(s) < 0.5 ? 2000 : H - 2000);
     s.enemies.push({ x, y, vx: next(s) < 0.5 ? speed : -speed, vy: next(s) < 0.5 ? speed : -speed });
   }
-  s.bombs = level; // bomb supply: as many bombs as the level number, refilled only here
   s.player.inv = INVULNERABLE_TICKS;
 }
 
@@ -92,25 +91,27 @@ function hitPlayer(s) {
   if (s.lives <= 0) s.over = true;
 }
 
-// Bombs: one at a time. The fuse counts down; at zero it clears nearby drifters
-// and hits the player too if they are still inside the blast.
+// Bombs never run out, but only as many can be ticking at once as the level number.
+// Each fuse counts down; at zero it clears nearby drifters, hits the player too if they
+// are still inside the blast, and frees its slot.
+export const maxBombs = (s) => s.level;
+
 function updateBomb(s, wantsBomb) {
   if (s.bombCooldown > 0) s.bombCooldown--;
-  if (s.blast) { s.blast.t--; if (s.blast.t <= 0) s.blast = null; }
-  const b = s.bomb;
-  if (b) {
+  for (const bl of s.blasts) bl.t--;
+  s.blasts = s.blasts.filter((bl) => bl.t > 0);
+  for (const b of s.bombs) {
     b.t--;
     if (b.t <= 0) {
       s.enemies = s.enemies.filter((e) => !touching(b, BOMB_RADIUS, e, 0));
       if (s.player.inv === 0 && touching(b, BOMB_RADIUS, s.player, PLAYER_R)) hitPlayer(s);
-      s.blast = { x: b.x, y: b.y, t: BLAST_TICKS };
-      s.bomb = null;
+      s.blasts.push({ x: b.x, y: b.y, t: BLAST_TICKS });
       s.bombCooldown = BOMB_COOLDOWN;
     }
   }
-  if (wantsBomb && !s.bomb && s.bombCooldown === 0 && s.bombs > 0) {
-    s.bomb = { x: s.player.x, y: s.player.y, t: BOMB_TICKS };
-    s.bombs--;
+  s.bombs = s.bombs.filter((b) => b.t > 0);
+  if (wantsBomb && s.bombCooldown === 0 && s.bombs.length < maxBombs(s)) {
+    s.bombs.push({ x: s.player.x, y: s.player.y, t: BOMB_TICKS });
   }
 }
 
