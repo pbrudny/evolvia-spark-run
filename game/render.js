@@ -3,9 +3,59 @@ import { W, H, PLAYER_R, SPARK_R, ENEMY_R, BOMB_RADIUS, BLAST_TICKS, maxBombs } 
 
 const K = 100; // milli-pixels per pixel
 
+// A sphere-like fill: light near the top-left, dark at the edge.
+// Falls back to the dark colour if the context cannot make gradients.
+function sphere(ctx, x, y, r, light, mid, dark) {
+  const g = ctx.createRadialGradient(x - 0.35 * r, y - 0.4 * r, 0.1 * r, x, y, r);
+  if (!g) return dark;
+  g.addColorStop(0, light); g.addColorStop(0.5, mid); g.addColorStop(1, dark);
+  return g;
+}
+
+// A soft oval shadow on the floor under a character of radius r.
+function shadow(ctx, x, y, r) {
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath(); ctx.ellipse(x, y + 0.85 * r, 0.8 * r, 0.25 * r, 0, 0, Math.PI * 2); ctx.fill();
+}
+
+// The player: a glowing teal orb with big eyes and a little spark on top.
+// Same radius as the hitbox; tick only makes the spark twinkle.
+export function drawPlayer(ctx, x, y, r, tick = 0, faded = false) {
+  ctx.save();
+  if (faded) ctx.globalAlpha = 0.35;
+  shadow(ctx, x, y, r);
+  // soft teal aura so the player stands out
+  ctx.fillStyle = "rgba(6,214,160,0.18)";
+  ctx.beginPath(); ctx.arc(x, y, r * 1.35, 0, Math.PI * 2); ctx.fill();
+  // shaded body and a shiny highlight
+  ctx.fillStyle = sphere(ctx, x, y, r, "#b8ffe9", "#06d6a0", "#03664d");
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.75)";
+  ctx.beginPath(); ctx.ellipse(x - 0.38 * r, y - 0.45 * r, 0.22 * r, 0.13 * r, -0.6, 0, Math.PI * 2); ctx.fill();
+  // eyes with pupils and a tiny shine
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(x + side * 0.3 * r, y - 0.05 * r, 0.22 * r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#101826";
+    ctx.beginPath(); ctx.arc(x + side * 0.3 * r, y, 0.11 * r, 0, Math.PI * 2); ctx.fill();
+  }
+  // the spark: a small four-point star above the head that twinkles
+  const s = r * (0.32 + 0.06 * Math.sin(tick * 0.4));
+  const sx = x + 0.15 * r, sy = y - r * 1.05;
+  ctx.fillStyle = "#ffd166";
+  ctx.beginPath();
+  ctx.moveTo(sx, sy - s); ctx.lineTo(sx + 0.3 * s, sy - 0.3 * s);
+  ctx.lineTo(sx + s, sy); ctx.lineTo(sx + 0.3 * s, sy + 0.3 * s);
+  ctx.lineTo(sx, sy + s); ctx.lineTo(sx - 0.3 * s, sy + 0.3 * s);
+  ctx.lineTo(sx - s, sy); ctx.lineTo(sx - 0.3 * s, sy - 0.3 * s);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
 // A friendly cartoon spider that fits inside a circle of radius r around (x, y).
 // tick only makes the legs wiggle a little; it never changes the game.
 export function drawSpider(ctx, x, y, r, tick = 0) {
+  shadow(ctx, x, y, r);
   // eight legs: four per side, bent at the knee
   ctx.strokeStyle = "#ef476f";
   ctx.lineWidth = Math.max(1, r * 0.12);
@@ -20,10 +70,13 @@ export function drawSpider(ctx, x, y, r, tick = 0) {
       ctx.stroke();
     }
   }
-  // round dark body and a smaller head
-  ctx.fillStyle = "#3b2350";
+  // round shaded body and a smaller head, with a shine on the body
+  ctx.fillStyle = sphere(ctx, x, y + 0.15 * r, 0.45 * r, "#9a6fc0", "#5a3478", "#22122f");
   ctx.beginPath(); ctx.arc(x, y + 0.15 * r, 0.45 * r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = sphere(ctx, x, y - 0.4 * r, 0.3 * r, "#9a6fc0", "#5a3478", "#22122f");
   ctx.beginPath(); ctx.arc(x, y - 0.4 * r, 0.3 * r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.45)";
+  ctx.beginPath(); ctx.arc(x - 0.16 * r, y + 0.0 * r, 0.1 * r, 0, Math.PI * 2); ctx.fill();
   // two small white eyes with dark pupils
   for (const side of [-1, 1]) {
     ctx.fillStyle = "#ffffff";
@@ -63,8 +116,7 @@ export function draw(ctx, s) {
     ctx.textAlign = "left";
   }
   const blink = p.inv > 0 && Math.floor(p.inv / 5) % 2 === 0;
-  ctx.fillStyle = blink ? "rgba(6,214,160,0.35)" : "#06d6a0";
-  ctx.beginPath(); ctx.arc(p.x / K, p.y / K, PLAYER_R / K, 0, Math.PI * 2); ctx.fill();
+  drawPlayer(ctx, p.x / K, p.y / K, PLAYER_R / K, s.tick, blink);
 
   ctx.fillStyle = "#e6edf3";
   ctx.font = "14px system-ui, sans-serif";

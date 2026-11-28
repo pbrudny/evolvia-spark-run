@@ -24,7 +24,7 @@ function stubCtx() {
   try { drawSpider(ctx, 100, 100, ENEMY_R / 100, 7); } catch { threw = true; }
   check("a spider draws without errors", !threw);
   check("a spider has eight legs", ctx.calls.stroke === 8);
-  check("a spider has a body, a head and two eyes with pupils", ctx.calls.arc === 6);
+  check("a spider has a body, a head, a shine and two eyes with pupils", ctx.calls.arc === 7);
 }
 {
   const a = create(42), b = create(42);
