@@ -86,6 +86,47 @@ export function drawSpider(ctx, x, y, r, tick = 0) {
   }
 }
 
+// Which fruit a spark shows. Chosen from its position, so the same spark always
+// shows the same fruit, and choosing never touches the game state.
+export const FRUITS = ["apple", "orange", "cherry"];
+export function fruitFor(k) {
+  return FRUITS[Math.abs(Math.floor(k.x / 100) * 7 + Math.floor(k.y / 100) * 13) % FRUITS.length];
+}
+
+// A shiny fruit that fits inside a circle of radius r around (x, y), like the old spark.
+export function drawFruit(ctx, x, y, r, kind) {
+  shadow(ctx, x, y, r);
+  const ball = (bx, by, br, light, mid, dark) => {
+    ctx.fillStyle = sphere(ctx, bx, by, br, light, mid, dark);
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.beginPath(); ctx.ellipse(bx - 0.35 * br, by - 0.4 * br, 0.25 * br, 0.14 * br, -0.6, 0, Math.PI * 2); ctx.fill();
+  };
+  if (kind === "cherry") {
+    // two small cherries hanging from green stems
+    ctx.strokeStyle = "#3a7d2c"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x - 0.45 * r, y + 0.1 * r); ctx.quadraticCurveTo(x - 0.1 * r, y - 0.6 * r, x + 0.2 * r, y - r); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 0.45 * r, y + 0.2 * r); ctx.quadraticCurveTo(x + 0.3 * r, y - 0.5 * r, x + 0.2 * r, y - r); ctx.stroke();
+    ball(x - 0.45 * r, y + 0.35 * r, 0.55 * r, "#ff9aa8", "#e0122f", "#6b0012");
+    ball(x + 0.45 * r, y + 0.45 * r, 0.55 * r, "#ff9aa8", "#e0122f", "#6b0012");
+    return;
+  }
+  if (kind === "orange") {
+    ball(x, y, r, "#ffe0a3", "#ff9a1f", "#a54b00");
+    ctx.fillStyle = "rgba(255,240,200,0.8)"; // the little dimple on top
+    ctx.beginPath(); ctx.arc(x, y - 0.75 * r, 0.12 * r, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+  // apple: red body, brown stem and a green leaf
+  ball(x, y, r, "#ffb3a8", "#e63946", "#7a0f18");
+  ctx.strokeStyle = "#6b4226"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x, y - 0.8 * r); ctx.lineTo(x + 0.1 * r, y - 1.25 * r); ctx.stroke();
+  ctx.fillStyle = "#4caf50";
+  ctx.beginPath(); ctx.ellipse(x + 0.35 * r, y - 1.05 * r, 0.3 * r, 0.14 * r, -0.5, 0, Math.PI * 2); ctx.fill();
+}
+
 export function draw(ctx, s) {
   ctx.fillStyle = "#101826";
   ctx.fillRect(0, 0, W / K, H / K);
@@ -96,10 +137,7 @@ export function draw(ctx, s) {
   for (let x = 0; x <= W / K; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H / K); ctx.stroke(); }
   for (let y = 0; y <= H / K; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W / K, y); ctx.stroke(); }
 
-  for (const k of s.sparks) {
-    ctx.fillStyle = "#ffd166";
-    ctx.beginPath(); ctx.arc(k.x / K, k.y / K, SPARK_R / K, 0, Math.PI * 2); ctx.fill();
-  }
+  for (const k of s.sparks) drawFruit(ctx, k.x / K, k.y / K, SPARK_R / K, fruitFor(k));
   for (const e of s.enemies) drawSpider(ctx, e.x / K, e.y / K, ENEMY_R / K, s.tick);
   for (const b of s.bombs) drawBomb(ctx, b);
   for (const b of s.blasts) drawBlast(ctx, b);
