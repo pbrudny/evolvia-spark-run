@@ -112,4 +112,17 @@ const clone = (s) => JSON.parse(JSON.stringify(s));
   pressPad(pad, "jump");
   check("unknown D-pad directions are ignored", pad.size === 0);
 }
+// D-pad floats over the arena
+{
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const stageAt = html.indexOf('<div id="stage"'), padAt = html.indexOf('<div id="dpad"');
+  // count open divs between the stage start and the pad: still > 0 means the pad is inside the stage
+  const between = html.slice(stageAt, padAt);
+  const depth = (between.match(/<div\b/g) || []).length - (between.match(/<\/div>/g) || []).length;
+  check("the D-pad sits inside the game container, next to the arena", stageAt >= 0 && padAt > stageAt && depth === 1 && between.includes('id="game"'));
+  const dirs = [...html.matchAll(/<button[^>]*data-dir="(\w+)"/g)].map((m) => m[1]).sort();
+  check("the D-pad buttons still send the four arrow directions", dirs.join() === Object.keys(DPAD_KEYS).sort().join());
+  check("the D-pad is an overlay in the bottom-left corner", /#dpad\s*\{[^}]*position:\s*absolute[^}]*left:[^}]*bottom:/.test(html));
+}
 process.exit(ok ? 0 : 1);
