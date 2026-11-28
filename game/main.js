@@ -7,9 +7,11 @@ import { sessionStarted, milestoneReached, sessionEnded } from "./platform.js";
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 const keys = new Set();
+let bombPressed = false; // one bomb per key press, used up by the next step
 addEventListener("keydown", (e) => {
   keys.add(e.key);
-  if (e.key.startsWith("Arrow")) e.preventDefault();
+  if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault();
+  if ((e.key === " " || e.key === "b" || e.key === "B") && !e.repeat) bombPressed = true;
   if (e.key === "Enter" && state.over) start();
 });
 addEventListener("keyup", (e) => keys.delete(e.key));
@@ -31,7 +33,12 @@ for (const b of padButtons) {
   b.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
-const input = () => readInput(keys, pad);
+// Movement from keys and pad; a bomb press is used up by the next step.
+const input = () => {
+  const bomb = bombPressed;
+  bombPressed = false;
+  return { ...readInput(keys, pad), bomb };
+};
 
 let state, reported, ended, last, acc;
 function start() {

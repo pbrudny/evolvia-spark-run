@@ -20,6 +20,10 @@ export const COMBO_SIZE = 3;
 export const COMBO_WINDOW_TICKS = 45; // 1.5 seconds
 export const BOOST_TICKS = 60;        // 2 seconds
 export const BOOST_SPEED = 160;       // extra speed per tick while boosted (+50%)
+export const BOMB_TICKS = 45;     // fuse: 1.5 seconds
+export const BOMB_RADIUS = 6000;  // drifters whose centre is this close are cleared
+export const BOMB_COOLDOWN = 30;  // ticks after a blast before the next bomb
+export const BLAST_TICKS = 10;    // how long the explosion flash is shown
 
 // Goals the platform knows about. Reaching one unlocks "What if…?" suggestions for this version.
 // minSeconds: the platform rejects a milestone reached faster than this after the session starts.
@@ -51,6 +55,7 @@ export function create(seed = 1) {
     tick: 0, rand: seed >>> 0, level: 0, score: 0, lives: START_LIVES, over: false,
     player: { x: W / 2, y: H / 2, inv: INVULNERABLE_TICKS, combo: 0, lastPick: 0, boost: 0 },
     sparks: [], enemies: [],
+    bomb: null, bombCooldown: 0, blast: null, bombs: 0,
   };
   startLevel(s, 1);
   return s;
@@ -69,6 +74,7 @@ function startLevel(s, level) {
     const y = onSide ? randInt(s, 2000, H - 2000) : (next(s) < 0.5 ? 2000 : H - 2000);
     s.enemies.push({ x, y, vx: next(s) < 0.5 ? speed : -speed, vy: next(s) < 0.5 ? speed : -speed });
   }
+  s.bombs = level; // bomb supply: as many bombs as the level number, refilled only here
   s.player.inv = INVULNERABLE_TICKS;
 }
 
@@ -78,7 +84,37 @@ const touching = (a, ar, b, br) => {
 };
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
-// input: { dx: -1|0|1, dy: -1|0|1 }
+// The player loses a life and goes back to the centre, briefly safe.
+function hitPlayer(s) {
+  const p = s.player;
+  s.lives--;
+  p.x = W / 2; p.y = H / 2; p.inv = INVULNERABLE_TICKS;
+  if (s.lives <= 0) s.over = true;
+}
+
+// Bombs: one at a time. The fuse counts down; at zero it clears nearby drifters
+// and hits the player too if they are still inside the blast.
+function updateBomb(s, wantsBomb) {
+  if (s.bombCooldown > 0) s.bombCooldown--;
+  if (s.blast) { s.blast.t--; if (s.blast.t <= 0) s.blast = null; }
+  const b = s.bomb;
+  if (b) {
+    b.t--;
+    if (b.t <= 0) {
+      s.enemies = s.enemies.filter((e) => !touching(b, BOMB_RADIUS, e, 0));
+      if (s.player.inv === 0 && touching(b, BOMB_RADIUS, s.player, PLAYER_R)) hitPlayer(s);
+      s.blast = { x: b.x, y: b.y, t: BLAST_TICKS };
+      s.bomb = null;
+      s.bombCooldown = BOMB_COOLDOWN;
+    }
+  }
+  if (wantsBomb && !s.bomb && s.bombCooldown === 0 && s.bombs > 0) {
+    s.bomb = { x: s.player.x, y: s.player.y, t: BOMB_TICKS };
+    s.bombs--;
+  }
+}
+
+// input: { dx: -1|0|1, dy: -1|0|1, bomb: true|false }
 export function step(s, input = { dx: 0, dy: 0 }) {
   if (s.over) return s;
   const p = s.player;
@@ -90,15 +126,15 @@ export function step(s, input = { dx: 0, dy: 0 }) {
   p.y = clamp(p.y + dy * sp, PLAYER_R, H - PLAYER_R);
   if (p.inv > 0) p.inv--;
   if (p.boost > 0) p.boost--;
+  updateBomb(s, !!input.bomb);
 
   for (const e of s.enemies) {
     e.x += e.vx; e.y += e.vy;
     if (e.x < ENEMY_R || e.x > W - ENEMY_R) { e.vx = -e.vx; e.x = clamp(e.x, ENEMY_R, W - ENEMY_R); }
     if (e.y < ENEMY_R || e.y > H - ENEMY_R) { e.vy = -e.vy; e.y = clamp(e.y, ENEMY_R, H - ENEMY_R); }
     if (p.inv === 0 && touching(p, PLAYER_R, e, ENEMY_R)) {
-      s.lives--;
-      p.x = W / 2; p.y = H / 2; p.inv = INVULNERABLE_TICKS;
-      if (s.lives <= 0) { s.over = true; break; }
+      hitPlayer(s);
+      if (s.over) break;
     }
   }
 
