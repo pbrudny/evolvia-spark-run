@@ -24,6 +24,7 @@ export const BOMB_TICKS = 45;     // fuse: 1.5 seconds
 export const BOMB_RADIUS = 6000;  // drifters whose centre is this close are cleared
 export const BOMB_COOLDOWN = 30;  // ticks after a blast before the next bomb
 export const BLAST_TICKS = 10;    // how long the explosion flash is shown
+export const BOMB_R = 700;        // size of the bomb itself: spiders bounce off it
 
 // Goals the platform knows about. Reaching one unlocks "What if…?" suggestions for this version.
 // minSeconds: the platform rejects a milestone reached faster than this after the session starts.
@@ -120,6 +121,19 @@ function updateBomb(s, wantsBomb) {
   }
 }
 
+// A spider that walks into a ticking bomb steps back and bounces, like off a wall:
+// it flips the part of its speed along the side it hit. A spider a bomb was dropped
+// on top of just walks off it.
+// (ox, oy) is where the spider stood before this step.
+function bounceOffBombs(s, e, ox, oy) {
+  for (const b of s.bombs) {
+    if (!touching(e, ENEMY_R, b, BOMB_R)) continue;
+    if (touching({ x: ox, y: oy }, ENEMY_R, b, BOMB_R)) continue;
+    e.x = ox; e.y = oy;
+    if (Math.abs(b.x - ox) >= Math.abs(b.y - oy)) e.vx = -e.vx; else e.vy = -e.vy;
+  }
+}
+
 // Moving sparks. They wander, turn now and then, and steer away from a nearby player.
 // Each speed component is capped at SPARK_MAX_AXIS, so even diagonally (about 141) a spark
 // is slower than the player's slowest (diagonal) step (about 226).
@@ -169,9 +183,11 @@ export function step(s, input = { dx: 0, dy: 0 }) {
   updateBomb(s, !!input.bomb);
 
   for (const e of s.enemies) {
+    const ox = e.x, oy = e.y;
     e.x += e.vx; e.y += e.vy;
     if (e.x < ENEMY_R || e.x > W - ENEMY_R) { e.vx = -e.vx; e.x = clamp(e.x, ENEMY_R, W - ENEMY_R); }
     if (e.y < ENEMY_R || e.y > H - ENEMY_R) { e.vy = -e.vy; e.y = clamp(e.y, ENEMY_R, H - ENEMY_R); }
+    bounceOffBombs(s, e, ox, oy);
     if (p.inv === 0 && touching(p, PLAYER_R, e, ENEMY_R)) {
       hitPlayer(s);
       if (s.over) break;
