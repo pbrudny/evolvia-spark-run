@@ -26,6 +26,8 @@ export const BOMB_COOLDOWN = 30;  // ticks after a blast before the next bomb
 export const BLAST_TICKS = 10;    // how long the explosion flash is shown
 export const BOMB_R = 1050;       // size of the bomb itself: spiders bounce off it (1.5x the old 700)
 export const LIFE_CUE_TICKS = 60; // how long the "+1 LIFE" message is shown (2 seconds)
+export const DANGER_TICKS = 15;   // incoming-danger look-ahead: half a second
+export const DANGER_R = PLAYER_R + ENEMY_R + 400; // a projected spider this close counts as a hit
 
 // Goals the platform knows about. Reaching one unlocks "What if…?" suggestions for this version.
 // minSeconds: the platform rejects a milestone reached faster than this after the session starts.
@@ -58,7 +60,7 @@ export function create(seed = 1) {
     player: { x: W / 2, y: H / 2, inv: INVULNERABLE_TICKS, combo: 0, lastPick: 0, boost: 0 },
     sparks: [], enemies: [],
     bombs: [], bombCooldown: 0, blasts: [],
-    spiderBonus: false, lifeCue: 0,
+    spiderBonus: false, lifeCue: 0, danger: false,
   };
   startLevel(s, 1);
   return s;
@@ -145,6 +147,21 @@ function bounceOffBombs(s, e, ox, oy) {
   }
 }
 
+// Incoming danger (information only, changes nothing else): a spider is getting closer and,
+// walking straight on for up to DANGER_TICKS, would come within DANGER_R of the player.
+const dist2 = (ax, ay, b) => (ax - b.x) * (ax - b.x) + (ay - b.y) * (ay - b.y);
+export function inDanger(s) {
+  const p = s.player;
+  for (const e of s.enemies) {
+    const now = dist2(e.x, e.y, p);
+    if (dist2(e.x + e.vx, e.y + e.vy, p) >= now) continue; // not getting closer
+    for (let t = 1; t <= DANGER_TICKS; t++) {
+      if (dist2(e.x + e.vx * t, e.y + e.vy * t, p) <= DANGER_R * DANGER_R) return true;
+    }
+  }
+  return false;
+}
+
 // Moving sparks. They wander, turn now and then, and steer away from a nearby player.
 // Each speed component is capped at SPARK_MAX_AXIS, so even diagonally (about 141) a spark
 // is slower than the player's slowest (diagonal) step (about 226).
@@ -219,6 +236,7 @@ export function step(s, input = { dx: 0, dy: 0 }) {
     if (p.combo >= COMBO_SIZE) { p.boost = BOOST_TICKS; p.combo = 0; } // refreshes, never stacks
   }
   if (!s.over && s.sparks.length === 0) startLevel(s, s.level + 1);
+  s.danger = !s.over && inDanger(s);
 
   s.tick++;
   return s;

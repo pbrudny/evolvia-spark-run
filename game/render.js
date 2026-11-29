@@ -155,8 +155,15 @@ export function draw(ctx, s) {
     ctx.fillText("COMBO!", p.x / K, p.y / K - PLAYER_R / K - 6);
     ctx.textAlign = "left";
   }
+  const pulse = 0.5 + 0.5 * Math.sin(s.tick * 0.6); // 0..1, look only
+  if (s.danger) {
+    // incoming danger: a pulsing red halo behind the player
+    ctx.fillStyle = `rgba(255,40,60,${0.25 + 0.3 * pulse})`;
+    ctx.beginPath(); ctx.arc(p.x / K, p.y / K, (PLAYER_R / K) * (1.6 + 0.5 * pulse), 0, Math.PI * 2); ctx.fill();
+  }
   const blink = p.inv > 0 && Math.floor(p.inv / 5) % 2 === 0;
   drawPlayer(ctx, p.x / K, p.y / K, PLAYER_R / K, s.tick, blink);
+  if (s.danger) drawSOS(ctx, p.x / K, p.y / K - PLAYER_R / K - 14);
 
   ctx.fillStyle = "#e6edf3";
   ctx.font = "14px system-ui, sans-serif";
@@ -183,6 +190,18 @@ export function draw(ctx, s) {
     ctx.fillText(`Level ${s.level} · Score ${s.score} · press Enter to play again`, W / K / 2, H / K / 2 + 14);
     ctx.textAlign = "left";
   }
+}
+
+// A small red "SOS" tag centred at (x, y), shown while a spider is about to hit the player.
+function drawSOS(ctx, x, y) {
+  ctx.fillStyle = "#e0122f";
+  ctx.fillRect(x - 15, y - 7, 30, 14);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 11px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("SOS", x, y + 1);
+  ctx.textAlign = "left";
 }
 
 // A round cartoon bomb with a fuse; the fuse spark blinks faster as the countdown runs out.
