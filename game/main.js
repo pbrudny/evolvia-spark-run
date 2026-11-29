@@ -8,10 +8,12 @@ const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 const keys = new Set();
 let bombPressed = false; // one bomb per key press, used up by the next step
+let barrierPressed = false; // one barrier per E press, used up by the next step
 addEventListener("keydown", (e) => {
   keys.add(e.key);
   if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault();
   if ((e.key === " " || e.key === "b" || e.key === "B") && !e.repeat) bombPressed = true;
+  if ((e.key === "e" || e.key === "E") && !e.repeat) barrierPressed = true;
   if (e.key === "Enter" && state.over) start();
 });
 addEventListener("keyup", (e) => keys.delete(e.key));
@@ -35,9 +37,9 @@ for (const b of padButtons) {
 
 // Movement from keys and pad; a bomb press is used up by the next step.
 const input = () => {
-  const bomb = bombPressed;
-  bombPressed = false;
-  return { ...readInput(keys, pad), bomb };
+  const bomb = bombPressed, barrier = barrierPressed;
+  bombPressed = false; barrierPressed = false;
+  return { ...readInput(keys, pad), bomb, barrier };
 };
 
 let state, reported, ended, last, acc;

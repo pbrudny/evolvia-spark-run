@@ -28,6 +28,13 @@ export const BOMB_R = 1050;       // size of the bomb itself: spiders bounce off
 export const LIFE_CUE_TICKS = 60; // how long the "+1 LIFE" message is shown (2 seconds)
 export const DANGER_TICKS = 15;   // incoming-danger look-ahead: half a second
 export const DANGER_R = PLAYER_R + ENEMY_R + 400; // a projected spider this close counts as a hit
+// Energy barriers: short bars placed just in front of the player that spiders bounce off.
+export const BARRIER_TICKS = 6 * TICK_RATE; // each lasts 6 seconds (180 ticks)
+export const MAX_BARRIERS = 2;              // at most this many at once
+export const BARRIERS_PER_LEVEL = 3;        // placements allowed per level
+export const BARRIER_HALF_LEN = 3000;       // half the bar's length
+export const BARRIER_HALF_W = 300;          // half the bar's thickness
+export const BARRIER_GAP = PLAYER_R + 1200; // bar centre distance from the player centre
 
 // Goals the platform knows about. Reaching one unlocks "What if…?" suggestions for this version.
 // minSeconds: the platform rejects a milestone reached faster than this after the session starts.
@@ -57,9 +64,10 @@ const randInt = (s, lo, hi) => lo + Math.floor(next(s) * (hi - lo + 1));
 export function create(seed = 1) {
   const s = {
     tick: 0, rand: seed >>> 0, level: 0, score: 0, lives: START_LIVES, over: false,
-    player: { x: W / 2, y: H / 2, inv: INVULNERABLE_TICKS, combo: 0, lastPick: 0, boost: 0 },
+    player: { x: W / 2, y: H / 2, inv: INVULNERABLE_TICKS, combo: 0, lastPick: 0, boost: 0, fx: 1, fy: 0 },
     sparks: [], enemies: [],
     bombs: [], bombCooldown: 0, blasts: [],
+    barriers: [], barrierLeft: BARRIERS_PER_LEVEL,
     spiderBonus: false, lifeCue: 0, danger: false,
   };
   startLevel(s, 1);
@@ -86,6 +94,7 @@ function startLevel(s, level) {
   }
   s.player.inv = INVULNERABLE_TICKS;
   s.spiderBonus = false; // each level can give the clear-all-spiders life once
+  s.barrierLeft = BARRIERS_PER_LEVEL;
 }
 
 const touching = (a, ar, b, br) => {
@@ -147,6 +156,37 @@ function bounceOffBombs(s, e, ox, oy) {
   }
 }
 
+// Barriers count down and vanish at zero. A press places a new one in front of the player
+// (the way they last moved), across their path, if fewer than MAX_BARRIERS are up and
+// placements are left this level. Barriers never touch the player or the fruit.
+function updateBarriers(s, wants) {
+  for (const b of s.barriers) b.t--;
+  s.barriers = s.barriers.filter((b) => b.t > 0);
+  if (!wants || s.barriers.length >= MAX_BARRIERS || s.barrierLeft <= 0) return;
+  const p = s.player, across = p.fx !== 0; // facing left/right: an upright bar
+  const hw = across ? BARRIER_HALF_W : BARRIER_HALF_LEN, hh = across ? BARRIER_HALF_LEN : BARRIER_HALF_W;
+  s.barriers.push({
+    x: clamp(p.x + p.fx * BARRIER_GAP, hw, W - hw),
+    y: clamp(p.y + p.fy * BARRIER_GAP, hh, H - hh),
+    hw, hh, t: BARRIER_TICKS,
+  });
+  s.barrierLeft--;
+}
+
+// How far (x, y) is outside barrier b on each axis (0 when inside that axis' span).
+const outside = (b, x, y) => [Math.max(Math.abs(x - b.x) - b.hw, 0), Math.max(Math.abs(y - b.y) - b.hh, 0)];
+const touchesBarrier = (b, x, y) => { const [ax, ay] = outside(b, x, y); return ax * ax + ay * ay <= ENEMY_R * ENEMY_R; };
+
+// Same bounce as off a bomb or wall: step back and flip the speed along the side that was hit.
+function bounceOffBarriers(s, e, ox, oy) {
+  for (const b of s.barriers) {
+    if (!touchesBarrier(b, e.x, e.y) || touchesBarrier(b, ox, oy)) continue;
+    const [ax, ay] = outside(b, ox, oy);
+    e.x = ox; e.y = oy;
+    if (ax >= ay) e.vx = -e.vx; else e.vy = -e.vy;
+  }
+}
+
 // Incoming danger (information only, changes nothing else): a spider is getting closer and,
 // walking straight on for up to DANGER_TICKS, would come within DANGER_R of the player.
 const dist2 = (ax, ay, b) => (ax - b.x) * (ax - b.x) + (ay - b.y) * (ay - b.y);
@@ -196,7 +236,7 @@ function moveSpark(s, k, p) {
   if (k.y < SPARK_R || k.y > H - SPARK_R) { k.vy = -k.vy; k.y = clamp(k.y, SPARK_R, H - SPARK_R); }
 }
 
-// input: { dx: -1|0|1, dy: -1|0|1, bomb: true|false }
+// input: { dx: -1|0|1, dy: -1|0|1, bomb: true|false, barrier: true|false }
 export function step(s, input = { dx: 0, dy: 0 }) {
   if (s.over) return s;
   const p = s.player;
@@ -208,7 +248,9 @@ export function step(s, input = { dx: 0, dy: 0 }) {
   p.y = clamp(p.y + dy * sp, PLAYER_R, H - PLAYER_R);
   if (p.inv > 0) p.inv--;
   if (p.boost > 0) p.boost--;
+  if (dx !== 0) { p.fx = dx; p.fy = 0; } else if (dy !== 0) { p.fx = 0; p.fy = dy; }
   updateBomb(s, !!input.bomb);
+  updateBarriers(s, !!input.barrier);
 
   for (const e of s.enemies) {
     const ox = e.x, oy = e.y;
@@ -216,6 +258,7 @@ export function step(s, input = { dx: 0, dy: 0 }) {
     if (e.x < ENEMY_R || e.x > W - ENEMY_R) { e.vx = -e.vx; e.x = clamp(e.x, ENEMY_R, W - ENEMY_R); }
     if (e.y < ENEMY_R || e.y > H - ENEMY_R) { e.vy = -e.vy; e.y = clamp(e.y, ENEMY_R, H - ENEMY_R); }
     bounceOffBombs(s, e, ox, oy);
+    bounceOffBarriers(s, e, ox, oy);
     if (p.inv === 0 && touching(p, PLAYER_R, e, ENEMY_R)) {
       hitPlayer(s);
       if (s.over) break;

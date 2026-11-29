@@ -1,5 +1,5 @@
 // Draws the state on a canvas. Reads the state, never changes it.
-import { W, H, PLAYER_R, SPARK_R, ENEMY_R, BOMB_RADIUS, BOMB_R, BLAST_TICKS, maxBombs } from "./sim.js";
+import { W, H, PLAYER_R, SPARK_R, ENEMY_R, BOMB_RADIUS, BOMB_R, BLAST_TICKS, maxBombs, TICK_RATE } from "./sim.js";
 
 const K = 100; // milli-pixels per pixel
 
@@ -141,6 +141,7 @@ export function draw(ctx, s) {
 
   for (const k of s.sparks) drawFruit(ctx, k.x / K, k.y / K, SPARK_R / K, fruitFor(k));
   for (const e of s.enemies) drawSpider(ctx, e.x / K, e.y / K, ENEMY_R / K, s.tick);
+  for (const b of s.barriers || []) drawBarrier(ctx, b, s.tick);
   for (const b of s.bombs) drawBomb(ctx, b);
   for (const b of s.blasts) drawBlast(ctx, b);
   const p = s.player;
@@ -168,7 +169,7 @@ export function draw(ctx, s) {
   ctx.fillStyle = "#e6edf3";
   ctx.font = "14px system-ui, sans-serif";
   ctx.textBaseline = "top";
-  ctx.fillText(`Level ${s.level}   Score ${s.score}   Lives ${"♥".repeat(Math.max(0, s.lives))}   Bombs ${s.bombs.length}/${maxBombs(s)}`, 10, 8);
+  ctx.fillText(`Level ${s.level}   Score ${s.score}   Lives ${"♥".repeat(Math.max(0, s.lives))}   Bombs ${s.bombs.length}/${maxBombs(s)}   Barriers (E) ${s.barrierLeft ?? 0}`, 10, 8);
 
   if (s.lifeCue > 0) {
     // all spiders cleared: a short "+1 LIFE" pop in the middle of the arena
@@ -223,6 +224,21 @@ function drawBomb(ctx, b) {
     ctx.fillStyle = "#ffd166";
     ctx.beginPath(); ctx.arc(x + 11 * u, y - 9 * u, 3 * u, 0, Math.PI * 2); ctx.fill();
   }
+}
+
+// An energy barrier: a glowing blue bar that fades out during its last second.
+function drawBarrier(ctx, b, tick) {
+  const x = (b.x - b.hw) / K, y = (b.y - b.hh) / K, w = (2 * b.hw) / K, h = (2 * b.hh) / K;
+  const fade = Math.min(1, b.t / TICK_RATE), glow = 0.7 + 0.3 * Math.sin(tick * 0.5);
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = `rgba(60,160,255,${0.25 * glow})`;
+  ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+  ctx.fillStyle = "#3ca0ff";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "rgba(220,240,255,0.9)";
+  if (w < h) ctx.fillRect(x + w / 2 - 1, y, 2, h); else ctx.fillRect(x, y + h / 2 - 1, w, 2);
+  ctx.restore();
 }
 
 // A quick cartoon flash: a bright disc that fades and a ring that grows to the blast radius.
