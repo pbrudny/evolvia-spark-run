@@ -65,7 +65,8 @@ function startLevel(s, level) {
   s.level = level;
   s.sparks = [];
   for (let i = 0; i < 4 + 2 * level; i++) {
-    const k = { x: randInt(s, 3000, W - 3000), y: randInt(s, 3000, H - 3000), vx: 0, vy: 0, turn: 0 };
+    // fruit: which fruit picture this spark shows (fixed for its whole life, look only)
+    const k = { x: randInt(s, 3000, W - 3000), y: randInt(s, 3000, H - 3000), vx: 0, vy: 0, turn: 0, fruit: i % 3 };
     newHeading(s, k);
     s.sparks.push(k);
   }

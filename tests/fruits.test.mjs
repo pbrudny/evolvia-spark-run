@@ -20,9 +20,21 @@ function stubCtx() {
 {
   const s = create(7);
   const first = s.sparks.map(fruitFor);
-  const again = s.sparks.map((k) => fruitFor({ x: k.x, y: k.y }));
+  const again = s.sparks.map((k) => fruitFor({ ...k }));
   check("the same spark always shows the same fruit", first.join() === again.join());
   check("every fruit choice is a known fruit", first.every((f) => FRUITS.includes(f)));
+  check("old sparks without a fruit still get a known fruit", FRUITS.includes(fruitFor({ x: 1234, y: 5678 })));
+}
+{
+  // sparks wander every tick; each one must keep its fruit while it moves
+  const s = create(11);
+  const kinds = new Map(s.sparks.map((k) => [k, fruitFor(k)]));
+  const start = s.sparks.map((k) => ({ x: k.x, y: k.y }));
+  for (let i = 0; i < 40; i++) step(s, { dx: 0, dy: 0 });
+  const moved = s.sparks.some((k) => start.some((p) => p.x !== k.x || p.y !== k.y));
+  check("sparks moved during the fruit test", moved && s.level === 1);
+  check("a moving spark keeps the same fruit", s.sparks.every((k) => kinds.get(k) === fruitFor(k)));
+  check("a level has more than one kind of fruit", new Set(kinds.values()).size > 1);
 }
 {
   let threw = false;

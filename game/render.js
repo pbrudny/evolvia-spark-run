@@ -86,10 +86,12 @@ export function drawSpider(ctx, x, y, r, tick = 0) {
   }
 }
 
-// Which fruit a spark shows. Chosen from its position, so the same spark always
-// shows the same fruit, and choosing never touches the game state.
+// Which fruit a spark shows. Each spark gets a fixed fruit when it is created, so it keeps
+// the same fruit while it moves, and choosing never touches the game state.
+// Older states without a fruit fall back to picking one from the position.
 export const FRUITS = ["apple", "orange", "cherry"];
 export function fruitFor(k) {
+  if (Number.isInteger(k.fruit)) return FRUITS[Math.abs(k.fruit) % FRUITS.length];
   return FRUITS[Math.abs(Math.floor(k.x / 100) * 7 + Math.floor(k.y / 100) * 13) % FRUITS.length];
 }
 
