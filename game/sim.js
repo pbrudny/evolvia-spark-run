@@ -3,7 +3,7 @@
 // Rules (see constitution.md): deterministic only. Use the seeded random generator below (next(s)),
 // integers for positions and speeds, no Math.random(), no Date, no timers, no network, no DOM.
 //
-// Sample game "Spark Run": move with the arrow keys, collect every spark to clear a level, avoid the drifters.
+// Sample game "Spark Run": move with the arrow keys, collect every (wandering) spark to clear a level, avoid the drifters.
 
 export const TICK_RATE = 30; // steps per second
 export const W = 64000;      // arena width in milli-pixels (640 px)
@@ -64,7 +64,11 @@ export function create(seed = 1) {
 function startLevel(s, level) {
   s.level = level;
   s.sparks = [];
-  for (let i = 0; i < 4 + 2 * level; i++) s.sparks.push({ x: randInt(s, 3000, W - 3000), y: randInt(s, 3000, H - 3000) });
+  for (let i = 0; i < 4 + 2 * level; i++) {
+    const k = { x: randInt(s, 3000, W - 3000), y: randInt(s, 3000, H - 3000), vx: 0, vy: 0, turn: 0 };
+    newHeading(s, k);
+    s.sparks.push(k);
+  }
   s.enemies = [];
   const speed = 140 + 25 * level;
   for (let i = 0; i < level; i++) {
@@ -115,6 +119,40 @@ function updateBomb(s, wantsBomb) {
   }
 }
 
+// Moving sparks. They wander, turn now and then, and steer away from a nearby player.
+// Each speed component is capped at SPARK_MAX_AXIS, so even diagonally (about 141) a spark
+// is slower than the player's slowest (diagonal) step (about 226).
+export const SPARK_MAX_AXIS = 100;
+export const sparkSpeed = (level) => Math.min(40 + 12 * level, SPARK_MAX_AXIS);
+export const sparkTurnTicks = (level) => Math.max(15, 100 - 15 * level); // shortest time between turns
+const sparkFleeRange = (level) => Math.min(6000 + 500 * level, 10000);
+const sparkSteer = (level) => Math.min(3 + 2 * level, 15); // how hard a spark swerves per tick
+const DIRS = [[10, 0], [7, 7], [0, 10], [-7, 7], [-10, 0], [-7, -7], [0, -10], [7, -7]]; // tenths
+
+function newHeading(s, k) {
+  const [dx, dy] = DIRS[randInt(s, 0, 7)], sp = sparkSpeed(s.level), t = sparkTurnTicks(s.level);
+  k.vx = Math.trunc((dx * sp) / 10);
+  k.vy = Math.trunc((dy * sp) / 10);
+  k.turn = randInt(s, t, 2 * t);
+}
+
+function moveSpark(s, k, p) {
+  if (k.vx === undefined) { k.vx = 0; k.vy = 0; k.turn = 0; }
+  if (--k.turn <= 0) newHeading(s, k);
+  const ax = k.x - p.x, ay = k.y - p.y, range = sparkFleeRange(s.level);
+  if (ax * ax + ay * ay < range * range) {
+    const d = Math.round(Math.sqrt(ax * ax + ay * ay)) || 1, sp = sparkSpeed(s.level), st = sparkSteer(s.level);
+    const tx = Math.trunc((ax * sp) / d), ty = Math.trunc((ay * sp) / d);
+    k.vx += clamp(tx - k.vx, -st, st);
+    k.vy += clamp(ty - k.vy, -st, st);
+  }
+  k.vx = clamp(k.vx, -SPARK_MAX_AXIS, SPARK_MAX_AXIS);
+  k.vy = clamp(k.vy, -SPARK_MAX_AXIS, SPARK_MAX_AXIS);
+  k.x += k.vx; k.y += k.vy;
+  if (k.x < SPARK_R || k.x > W - SPARK_R) { k.vx = -k.vx; k.x = clamp(k.x, SPARK_R, W - SPARK_R); }
+  if (k.y < SPARK_R || k.y > H - SPARK_R) { k.vy = -k.vy; k.y = clamp(k.y, SPARK_R, H - SPARK_R); }
+}
+
 // input: { dx: -1|0|1, dy: -1|0|1, bomb: true|false }
 export function step(s, input = { dx: 0, dy: 0 }) {
   if (s.over) return s;
@@ -139,6 +177,7 @@ export function step(s, input = { dx: 0, dy: 0 }) {
     }
   }
 
+  for (const k of s.sparks) moveSpark(s, k, p);
   const before = s.sparks.length;
   s.sparks = s.sparks.filter((k) => !touching(p, PLAYER_R, k, SPARK_R));
   const picked = before - s.sparks.length;

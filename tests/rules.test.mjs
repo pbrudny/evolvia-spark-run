@@ -1,7 +1,7 @@
 // Rule tests for the sample game. Plain node script: prints PASS/FAIL per check, exits 1 on any failure.
 // When an AI change adds or changes a rule, it adds a check here.
 import { create, step, hash, reachedMilestones, next, W, H, PLAYER_R, PLAYER_SPEED, START_LIVES, INVULNERABLE_TICKS,
-  COMBO_WINDOW_TICKS, BOOST_TICKS, BOOST_SPEED } from "../game/sim.js";
+  COMBO_WINDOW_TICKS, BOOST_TICKS, BOOST_SPEED, SPARK_R, SPARK_MAX_AXIS, sparkTurnTicks } from "../game/sim.js";
 import { readInput, pressPad, releasePad, DPAD_KEYS } from "../game/input.js";
 
 let ok = true;
@@ -124,5 +124,53 @@ const clone = (s) => JSON.parse(JSON.stringify(s));
   const dirs = [...html.matchAll(/<button[^>]*data-dir="(\w+)"/g)].map((m) => m[1]).sort();
   check("the D-pad buttons still send the four arrow directions", dirs.join() === Object.keys(DPAD_KEYS).sort().join());
   check("the D-pad is an overlay in the bottom-left corner", /#dpad\s*\{[^}]*position:\s*absolute[^}]*left:[^}]*bottom:/.test(html));
+}
+{
+  // Moving sparks
+  const s = create(7);
+  s.enemies = [];
+  const start = s.sparks.map((k) => k.x + "," + k.y).join();
+  for (let i = 0; i < 30; i++) step(s);
+  check("sparks move over time on level 1", s.sparks.map((k) => k.x + "," + k.y).join() !== start);
+
+  const t = create(11);
+  let allInt = true, inside = true, slow = true;
+  const playerSlowest = Math.round(PLAYER_SPEED * 0.7071);
+  for (const level of [1, 4, 9]) {
+    t.level = level; t.enemies = []; t.lives = 99;
+    t.sparks = Array.from({ length: 10 }, (_, i) => ({ x: 3000 + i * 5000, y: 3000 + i * 3000, vx: 0, vy: 0, turn: 0 }));
+    for (let i = 0; i < 600; i++) {
+      step(t, { dx: i % 120 < 60 ? 1 : -1, dy: i % 80 < 40 ? 1 : -1 });
+      if (t.level !== level) break;
+      for (const k of t.sparks) {
+        if (![k.x, k.y, k.vx, k.vy].every(Number.isInteger)) allInt = false;
+        if (k.x < SPARK_R || k.x > W - SPARK_R || k.y < SPARK_R || k.y > H - SPARK_R) inside = false;
+        if (Math.abs(k.vx) > SPARK_MAX_AXIS || Math.abs(k.vy) > SPARK_MAX_AXIS || Math.hypot(k.vx, k.vy) >= playerSlowest) slow = false;
+      }
+    }
+  }
+  check("spark positions and speeds stay integers", allInt);
+  check("sparks stay inside the play area", inside);
+  check("a spark never moves faster than the player", slow && Math.hypot(SPARK_MAX_AXIS, SPARK_MAX_AXIS) < playerSlowest);
+
+  const turns = (level) => {
+    const u = create(3);
+    u.level = level; u.enemies = [];
+    u.sparks = Array.from({ length: 8 }, (_, i) => ({ x: 5000 + i * 7000, y: 4000, vx: 0, vy: 0, turn: 1 }));
+    let n = 0;
+    for (let i = 0; i < 900; i++) {
+      u.player.x = PLAYER_R; u.player.y = H - PLAYER_R; // keep the player parked in a corner
+      const before = u.sparks.map((k) => k.turn), count = u.sparks.length;
+      step(u);
+      if (u.sparks.length !== count) break;
+      u.sparks.forEach((k, j) => { if (k.turn > before[j] - 1) n++; }); // timer was reset: a new heading
+    }
+    return n;
+  };
+  check("higher levels change direction more often than level 1", sparkTurnTicks(5) < sparkTurnTicks(1) && turns(5) > turns(1));
+
+  const r1 = create(21), r2 = create(21);
+  for (let i = 0; i < 300; i++) { const inp = { dx: (i >> 4) % 3 - 1, dy: (i >> 5) % 3 - 1 }; step(r1, inp); step(r2, inp); }
+  check("same seed and inputs give identical spark positions", JSON.stringify(r1.sparks) === JSON.stringify(r2.sparks) && hash(r1) === hash(r2));
 }
 process.exit(ok ? 0 : 1);

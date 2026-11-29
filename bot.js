@@ -3,13 +3,13 @@
 // usage: node bot.js [--games 20] [--minutes 5]
 import { create, step, reachedMilestones, milestones, TICK_RATE, W, H } from "./game/sim.js";
 
-// Greedy: head for the nearest spark, steer away from drifters that come close.
+// Greedy: chase the nearest spark (aiming a little ahead of where it drifts), steer away from drifters that come close.
 export function botInput(s) {
   const p = s.player;
   let tx = W / 2, ty = H / 2, best = Infinity;
   for (const k of s.sparks) {
     const d = (k.x - p.x) ** 2 + (k.y - p.y) ** 2;
-    if (d < best) { best = d; tx = k.x; ty = k.y; }
+    if (d < best) { best = d; tx = k.x + (k.vx || 0) * 10; ty = k.y + (k.vy || 0) * 10; }
   }
   let vx = tx - p.x, vy = ty - p.y;
   const len = Math.hypot(vx, vy) || 1;
