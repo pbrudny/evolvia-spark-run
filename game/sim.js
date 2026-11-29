@@ -21,10 +21,10 @@ export const COMBO_WINDOW_TICKS = 45; // 1.5 seconds
 export const BOOST_TICKS = 60;        // 2 seconds
 export const BOOST_SPEED = 160;       // extra speed per tick while boosted (+50%)
 export const BOMB_TICKS = 45;     // fuse: 1.5 seconds
-export const BOMB_RADIUS = 6000;  // drifters whose centre is this close are cleared
+export const BOMB_RADIUS = 9000;  // drifters whose centre is this close are cleared (1.5x the old 6000)
 export const BOMB_COOLDOWN = 30;  // ticks after a blast before the next bomb
 export const BLAST_TICKS = 10;    // how long the explosion flash is shown
-export const BOMB_R = 700;        // size of the bomb itself: spiders bounce off it
+export const BOMB_R = 1050;       // size of the bomb itself: spiders bounce off it (1.5x the old 700)
 export const LIFE_CUE_TICKS = 60; // how long the "+1 LIFE" message is shown (2 seconds)
 
 // Goals the platform knows about. Reaching one unlocks "What if…?" suggestions for this version.

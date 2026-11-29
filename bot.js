@@ -21,7 +21,7 @@ export function botInput(s) {
   // run out of a ticking bomb's blast zone
   for (const b of s.bombs) {
     const bx = p.x - b.x, by = p.y - b.y, d = Math.hypot(bx, by);
-    if (d < 9000) { vx = bx / (d || 1) * 3 + vx * 0.2; vy = by / (d || 1) * 3 + vy * 0.2; if (d === 0) vx = 1; }
+    if (d < 12000) { vx = bx / (d || 1) * 3 + vx * 0.2; vy = by / (d || 1) * 3 + vy * 0.2; if (d === 0) vx = 1; }
   }
   const dir = (v) => (v > 0.3 ? 1 : v < -0.3 ? -1 : 0);
   return { dx: dir(vx), dy: dir(vy) };

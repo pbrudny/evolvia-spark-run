@@ -1,5 +1,5 @@
 // Draws the state on a canvas. Reads the state, never changes it.
-import { W, H, PLAYER_R, SPARK_R, ENEMY_R, BOMB_RADIUS, BLAST_TICKS, maxBombs } from "./sim.js";
+import { W, H, PLAYER_R, SPARK_R, ENEMY_R, BOMB_RADIUS, BOMB_R, BLAST_TICKS, maxBombs } from "./sim.js";
 
 const K = 100; // milli-pixels per pixel
 
@@ -186,22 +186,23 @@ export function draw(ctx, s) {
 }
 
 // A round cartoon bomb with a fuse; the fuse spark blinks faster as the countdown runs out.
+// The body is drawn at BOMB_R, the same size spiders bounce off; the fuse scales with it.
 function drawBomb(ctx, b) {
-  const x = b.x / K, y = b.y / K;
+  const x = b.x / K, y = b.y / K, r = BOMB_R / K, u = r / 7; // u: 1 at the old 7 px size
   const period = b.t > 30 ? 8 : b.t > 15 ? 4 : 2;
   const lit = Math.floor(b.t / period) % 2 === 0;
   // danger zone: step outside this ring before the fuse runs out
   ctx.strokeStyle = lit ? "rgba(255,140,60,0.6)" : "rgba(255,140,60,0.25)"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(x, y, BOMB_RADIUS / K, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = lit ? "#5a5a6e" : "#2b2b36";
-  ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "rgba(255,255,255,0.5)";
-  ctx.beginPath(); ctx.arc(x - 2.5, y - 2.5, 2, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "#c9a26b"; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x + 4, y - 5); ctx.quadraticCurveTo(x + 8, y - 11, x + 11, y - 9); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x - 2.5 * u, y - 2.5 * u, 2 * u, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#c9a26b"; ctx.lineWidth = 2 * u;
+  ctx.beginPath(); ctx.moveTo(x + 4 * u, y - 5 * u); ctx.quadraticCurveTo(x + 8 * u, y - 11 * u, x + 11 * u, y - 9 * u); ctx.stroke();
   if (lit) {
     ctx.fillStyle = "#ffd166";
-    ctx.beginPath(); ctx.arc(x + 11, y - 9, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 11 * u, y - 9 * u, 3 * u, 0, Math.PI * 2); ctx.fill();
   }
 }
 
