@@ -163,6 +163,15 @@ export function draw(ctx, s) {
   ctx.textBaseline = "top";
   ctx.fillText(`Level ${s.level}   Score ${s.score}   Lives ${"♥".repeat(Math.max(0, s.lives))}   Bombs ${s.bombs.length}/${maxBombs(s)}`, 10, 8);
 
+  if (s.lifeCue > 0) {
+    // all spiders cleared: a short "+1 LIFE" pop in the middle of the arena
+    ctx.fillStyle = "#06d6a0";
+    ctx.font = "bold 22px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("+1 LIFE", W / K / 2, 40);
+    ctx.textAlign = "left";
+  }
+
   if (s.over) {
     ctx.fillStyle = "rgba(0,0,0,0.6)";
     ctx.fillRect(0, 0, W / K, H / K);

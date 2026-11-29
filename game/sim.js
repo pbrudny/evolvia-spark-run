@@ -25,6 +25,7 @@ export const BOMB_RADIUS = 6000;  // drifters whose centre is this close are cle
 export const BOMB_COOLDOWN = 30;  // ticks after a blast before the next bomb
 export const BLAST_TICKS = 10;    // how long the explosion flash is shown
 export const BOMB_R = 700;        // size of the bomb itself: spiders bounce off it
+export const LIFE_CUE_TICKS = 60; // how long the "+1 LIFE" message is shown (2 seconds)
 
 // Goals the platform knows about. Reaching one unlocks "What if…?" suggestions for this version.
 // minSeconds: the platform rejects a milestone reached faster than this after the session starts.
@@ -57,6 +58,7 @@ export function create(seed = 1) {
     player: { x: W / 2, y: H / 2, inv: INVULNERABLE_TICKS, combo: 0, lastPick: 0, boost: 0 },
     sparks: [], enemies: [],
     bombs: [], bombCooldown: 0, blasts: [],
+    spiderBonus: false, lifeCue: 0,
   };
   startLevel(s, 1);
   return s;
@@ -81,6 +83,7 @@ function startLevel(s, level) {
     s.enemies.push({ x, y, vx: next(s) < 0.5 ? speed : -speed, vy: next(s) < 0.5 ? speed : -speed });
   }
   s.player.inv = INVULNERABLE_TICKS;
+  s.spiderBonus = false; // each level can give the clear-all-spiders life once
 }
 
 const touching = (a, ar, b, br) => {
@@ -104,12 +107,20 @@ export const maxBombs = (s) => s.level;
 
 function updateBomb(s, wantsBomb) {
   if (s.bombCooldown > 0) s.bombCooldown--;
+  if (s.lifeCue > 0) s.lifeCue--;
   for (const bl of s.blasts) bl.t--;
   s.blasts = s.blasts.filter((bl) => bl.t > 0);
   for (const b of s.bombs) {
     b.t--;
     if (b.t <= 0) {
+      const had = s.enemies.length;
       s.enemies = s.enemies.filter((e) => !touching(b, BOMB_RADIUS, e, 0));
+      // blowing up the last spider of the level gives one extra life, once per level
+      if (had > 0 && s.enemies.length === 0 && !s.spiderBonus) {
+        s.spiderBonus = true;
+        s.lives++;
+        s.lifeCue = LIFE_CUE_TICKS;
+      }
       if (s.player.inv === 0 && touching(b, BOMB_RADIUS, s.player, PLAYER_R)) hitPlayer(s);
       s.blasts.push({ x: b.x, y: b.y, t: BLAST_TICKS });
       s.bombCooldown = BOMB_COOLDOWN;
